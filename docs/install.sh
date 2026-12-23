@@ -8,7 +8,7 @@
 # Freefall.app to /Applications (or ~/Applications when /Applications is not
 # writable), clears the download quarantine flag on that app only, and opens it.
 # Linux: puts the AppImage in ~/.local/bin/freefall after the same check.
-# Windows: prints the MSI link.
+# Windows: prints the PowerShell one-liner (install.ps1) and the MSI link.
 #
 # A checksum that is missing or does not match stops the script before
 # anything is mounted or installed. It never uses sudo.
@@ -171,7 +171,9 @@ main() {
     Darwin | darwin) install_macos ;;
     Linux | linux) install_linux ;;
     MINGW* | MSYS* | CYGWIN* | Windows* | windows)
-      say "On Windows, download and run the installer:"
+      say "On Windows, run this in PowerShell:"
+      say "  irm https://walidboulanouar.github.io/freefall/install.ps1 | iex"
+      say "Or download and run the installer:"
       say "  $BASE/$MSI_NAME"
       say "Check it against $BASE/$SUMS_NAME"
       ;;

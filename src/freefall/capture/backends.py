@@ -8,6 +8,7 @@
 
 from __future__ import annotations
 
+import math
 import sys
 import threading
 import time
@@ -50,7 +51,8 @@ def _wait(fn, timeout: float = 5.0):
 
 # Password managers and the system's password windows (the Mac app's
 # PasswordManagers.bundleIDs): never in a ScreenCaptureKit frame, whatever
-# --exclude-app adds. The mss fallback cannot leave apps out.
+# --exclude-app adds. The mss fallback cannot leave apps out; on Windows it
+# blacks out the visible part of their windows instead (winlist.py).
 PASSWORD_MANAGER_BUNDLE_IDS = frozenset(
     {
         "com.1password.1password",
@@ -132,11 +134,35 @@ class SCKBackend:
         return _cgimage_to_pil(image)
 
 
+def black_out(img: Image.Image, display: DisplayGeometry, rects) -> None:
+    """Fill `rects` (left, top, right, bottom in display coordinates) with
+    black. Rounded outward, so no edge of a hidden window survives."""
+    sx, sy = img.width / display.width_pt, img.height / display.height_pt
+    for left, top, right, bottom in rects:
+        box = (
+            max(0, math.floor((left - display.x) * sx)),
+            max(0, math.floor((top - display.y) * sy)),
+            min(img.width, math.ceil((right - display.x) * sx)),
+            min(img.height, math.ceil((bottom - display.y) * sy)),
+        )
+        if box[2] > box[0] and box[3] > box[1]:
+            img.paste((0, 0, 0), box)
+
+
 class MSSBackend:
     name = "mss"
 
-    def __init__(self) -> None:
+    def __init__(self, desktop=None) -> None:
         import mss
+
+        # Windows: who owns what is on screen, to hide password managers. A
+        # list that cannot be read fails the grab: never a frame that may
+        # show one.
+        if desktop is None and sys.platform == "win32":
+            from ..winlist import Win32Desktop
+
+            desktop = Win32Desktop()
+        self._desktop = desktop
 
         # mss objects are thread-affine on Windows (capture runs on the
         # Capturer thread), so create one per grab instead of sharing it.
@@ -149,15 +175,26 @@ class MSSBackend:
             "width": int(display.width_pt),
             "height": int(display.height_pt),
         }
+        hide = self._password_managers()
         with self._mss() as sct:
             shot = sct.grab(region)
+        # Read again after the grab: one may have opened or moved meanwhile.
+        hide += self._password_managers()
         # ScreenShot.bgra copies the whole buffer. Pillow can read raw directly
         # and still give us an independent RGB image.
         pixels = getattr(shot, "raw", None)
         if pixels is None:
             pixels = shot.bgra
         img = Image.frombytes("RGB", shot.size, pixels, "raw", "BGRX")
+        black_out(img, display, hide)
         return downscale(img, max_edge)
+
+    def _password_managers(self) -> list:
+        if self._desktop is None:
+            return []
+        from ..winlist import desktop_password_manager_rects
+
+        return desktop_password_manager_rects(self._desktop)
 
 
 def make_backend(prefer: str = "auto", exclude_bundle_ids: list[str] | None = None):

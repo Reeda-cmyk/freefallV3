@@ -331,13 +331,13 @@ def test_cli_dry_run_on_secondary_monitor(monkeypatch, tmp_path, capsys):
     from contextlib import nullcontext
 
     import mss
-    from freefall import cli
+    from freefall import cli, winlist
     from freefall.act import backend
     from freefall.capture import displays
     from freefall.types import DisplayGeometry
 
     display = DisplayGeometry(2, -1280, -80, 1280, 720, 1, False)
-    regions = []
+    regions, listed = [], []
 
     def grab(region):
         regions.append(region)
@@ -347,6 +347,10 @@ def test_cli_dry_run_on_secondary_monitor(monkeypatch, tmp_path, capsys):
     monkeypatch.setattr(displays, "list_displays", lambda: [display])
     monkeypatch.setattr(displays, "cursor_position", lambda: (-100, 100))
     monkeypatch.setattr(mss, "MSS", lambda: nullcontext(SimpleNamespace(grab=grab)))
+    # The window list, read for password managers before and after each grab.
+    monkeypatch.setattr(
+        winlist, "Win32Desktop", lambda: SimpleNamespace(windows=lambda: listed.append(1) or [], exe=None, title=None)
+    )
     monkeypatch.setattr(backend, "live_backend", lambda: pytest.fail("unexpected live input"))
     monkeypatch.setattr(
         cli,
@@ -360,6 +364,7 @@ def test_cli_dry_run_on_secondary_monitor(monkeypatch, tmp_path, capsys):
     )
     assert cli.main(["run", "--text", "demo", "--no-tap"]) == 0
     assert regions[0] == {"left": -1280, "top": -80, "width": 1280, "height": 720}
+    assert len(listed) >= 2
     output = capsys.readouterr().out
     assert "dry-run (nothing is injected)" in output
     assert "mouse_move(-639.5,280.5)" in output

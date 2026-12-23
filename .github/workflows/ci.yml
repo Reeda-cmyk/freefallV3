@@ -279,11 +279,13 @@ jobs:
           allow-licenses: MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, MPL-2.0, PSF-2.0, Python-2.0, Unicode-3.0, Unlicense, 0BSD, Zlib, CC0-1.0, IJG
           comment-summary-in-pr: never
 
-  # Build only, never published. The bundled Python (python.org embeddable,
-  # signed by the PSF) is pinned with its SHA-256 in build-msi.ps1; the host
-  # Python that runs pip must be the same minor version (3.13). The built MSI
-  # is then installed on the runner, checked (Apps and features, the Start
-  # menu entry, the installed brain) and removed (check-msi.ps1).
+  # Build only, never published: the MSI that passed is kept on the run for a
+  # week, so it can be tried on a real PC before a merge. The bundled Python
+  # (python.org embeddable, signed by the PSF) is pinned with its SHA-256 in
+  # build-msi.ps1; the host Python that runs pip must be the same minor version
+  # (3.13). The built MSI is then installed on the runner, checked (Apps and
+  # features, the Start menu entry, the installed brain) and removed
+  # (check-msi.ps1).
   msi:
     name: msi
     runs-on: windows-latest
@@ -312,3 +314,9 @@ jobs:
           python -I scripts/ci/check_msi.py tables $msi[0].FullName
           if ($LASTEXITCODE -ne 0) { throw "the MSI is incomplete (see above)" }
           clients/windows/packaging/check-msi.ps1 -Msi $msi[0].FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: freefall-windows-test-msi
+          path: clients/windows/packaging/out/Freefall-*-x64.msi
+          if-no-files-found: error
+          retention-days: 7

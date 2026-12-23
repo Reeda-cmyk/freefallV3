@@ -124,6 +124,8 @@ to start it on loopback, and `freefall.cmd`, the Start menu entry. Only
 `bin\` goes on PATH, so `bin\freefall-brain.cmd` runs the brain launcher one
 folder up: `freefall-brain.cmd` (arguments pass through, e.g. `--port 8799`)
 and `freefall-windows` both work by name in a new terminal (public #1105).
+`bin\freefall.cmd` is the `freefall` command itself: `freefall start`,
+`freefall run`, `freefall doctor`.
 
 - **Started by hand.** `freefall-windows` run from a terminal, without
   `--fake`, starts the bundled brain itself when nothing listens at `--brain`
@@ -134,13 +136,11 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   stops it when the run ends; the brain also exits when the client's pipe to
   it closes. If the brain exits before it listens, never listens, or dies
   during the run, the error ends with the brain's own output, one `brain:`
-  line each. `--fake` never starts one (it is the Start menu entry's check),
-  and a client outside an install adds how to start a brain to "cannot reach
+  line each. `--fake` never starts one, and a client outside an install adds how to start a brain to "cannot reach
   the brain".
 
-- **The brain proves it is ours.** A brain the client or the Start menu entry
-  starts gets a fresh 32-byte owner token in `FREEFALL_OWNER_TOKEN` (the
-  entry makes it with the bundled Python). Every client run sends a fresh
+- **The brain proves it is ours.** A brain the client starts gets a fresh
+  32-byte owner token in `FREEFALL_OWNER_TOKEN`. Every client run sends a fresh
   nonce and HMAC-SHA256(token, "freefall owner app\n" + nonce) in
   `session.create` and needs HMAC-SHA256(token, "freefall owner brain\n" +
   nonce) back in `session.created`: the Mac app's handshake. Until then the
@@ -153,16 +153,13 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   "brain not verified: this launch did not start the brain".
 
 - **A second launch.** A brain started with a token serves only the
-  Freefall that started it. A second Start menu launch, or
-  `freefall-windows` in a terminal, while that brain runs is refused by
-  it: the client says "another Freefall is running ... Close that Freefall
+  Freefall that started it. A second `freefall-windows` while that brain
+  runs is refused by it: the client says "another Freefall is running ... Close that Freefall
   first (on Windows, the "Freefall brain" window on the taskbar)" and exits
-  3, and the Start menu entry prints "Freefall is already running" at once
-  instead of waiting a minute for a second brain that cannot get the port.
-  If the first launch's brain window was closed, `freefall-windows` starts
-  its own brain with a fresh token.
+  3. The Start menu entry uses no brain process, so it is not affected; two
+  agents never act at once (`safety/acting.py`).
 
-- **Keys and hosted services.** The brain the client or the Start menu entry
+- **Keys and hosted services.** The brain the client
   starts keeps the keys set in the shell (that is where the planner's key
   lives on Windows), but runs with `serve --only-named-hosted`: the safety
   check and speech-to-text use a hosted model only when you named one
@@ -181,20 +178,40 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
 - **What a user sees.** The installer shows the license, its progress and a
   last page that says where Freefall was installed and that it is in the
   Start menu (WiX's UI extension, pinned to the WiX version). The Start menu
-  entry "Freefall" (all users) runs `freefall.cmd`. It first says that the
-  Windows preview plans each task and shows what it would do, and does not
-  click or type yet. It starts the brain in its own minimized window through
-  `freefall-brain.cmd`, unless a brain already answers. It waits up to a
-  minute for the connection check to pass (`freefall-windows --fake` with no
-  task: fake backends, so the check installs no input hooks and captures no
-  screen), then asks for tasks and runs each one with `freefall-windows` in
-  dry-run. `cmd.exe` runs both launchers, so no new program ships for them;
-  the build writes them with CRLF line ends. Apps and features lists Freefall
+  entry "Freefall" (all users) runs `freefall.cmd`, which runs `freefall
+  start` with the bundled Python (`src/freefall/start.py`): pick a model and
+  its key, practice or act, then one task after another, typed or with
+  `/voice`. No second window, port or brain process: tasks run through
+  `freefall run`, the CLI, with its gate, confirmations and Esc twice.
+  Practice (dry-run) is the default; acting needs the word `live` once per
+  window. `cmd.exe` runs the launchers, so no new program ships for them; the
+  build writes them with CRLF line ends. Apps and features lists Freefall
   with links to the project and its issues, and removes it.
+- **The guided start on Windows.** Before the first frame it names who gets
+  the screen and needs a typed yes, kept in the same
+  `~/.freefall/client-consent.json` as this client's; the voice service is
+  asked for separately. The safety check goes to the planner's own service
+  unless you named one, so no second company gets the task. A key is kept in
+  Windows Credential Manager (`Freefall/<ENV NAME>`, `keystore.py`) only on a
+  yes; `freefall-brain.cmd` and `freefall-windows` do not read it, they use
+  the environment as before. Password manager windows are blacked out of
+  every frame (`winlist.py`, the rules of `winlist.rs` and `privacy.rs`), and
+  a window list that cannot be read means no frame. While it acts its own
+  window is minimized, so it covers nothing and no typed text can land in it;
+  it comes back for each question, is minimized again before the approved
+  line runs, and comes back at the end. A keyboard line after a question goes
+  only to the app that was in front when the question opened, read back from
+  Windows first (`act/focus.py`).
+- **Voice.** The MSI ships `sounddevice` with one PortAudio library (x64, no
+  ASIO). Speech goes to the hosted service you pick; the speech models that
+  run on the computer are not in the MSI.
+- **One-line install.** `docs/install.ps1` (served by the website) downloads
+  the MSI of the latest release, checks it against `SHA256SUMS` and starts
+  the installer.
 - **Package check.** Before installing anything, the `msi` CI job and the
   release job run `scripts/ci/check_msi.py tables` on the built MSI. It reads
-  the MSI's own database and fails unless it ships `freefall.cmd`, both
-  `freefall-brain.cmd` copies, the client, the brain's `python.exe` and
+  the MSI's own database and fails unless it ships both `freefall.cmd`
+  files, both `freefall-brain.cmd` copies, the client, the brain's `python.exe` and
   `LICENSE.txt`, the Start menu entry running `freefall.cmd`, the PATH entry,
   the setup pages and the upgrade code. The v0.2.0 MSI had no launchers, no
   Start menu entry and no setup pages (public #1440, #1462). The same script
@@ -208,9 +225,15 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   MSI silently and checks the Apps and features entry (name, version,
   publisher, uninstall command), the Start menu entry and its target, the
   installed files, that the installed brain imports, and, with the PATH a
-  new terminal gets, that `freefall-brain.cmd` and `freefall-windows` are
-  found by name and the brain starts by name. Then it uninstalls
-  and checks that the entry, the Start menu entry and the folder are gone.
+  new terminal gets, that `freefall`, `freefall-brain.cmd` and
+  `freefall-windows` are found by name and the brain starts by name, that the
+  Start menu entry reaches the guided start and that the microphone library
+  loads. Then it uninstalls and checks that the entry, the Start menu entry
+  and the folder are gone.
+- **Trying a build before a release.** The CI `msi` job keeps the MSI it
+  checked on the run's page for a week (`freefall-windows-test-msi`, a zip;
+  GitHub asks you to sign in). It has the version of the last release, and
+  Windows does not replace the same version: uninstall Freefall first.
 
 - **Signed Python.** Windows Smart App Control, which runs only signed or
   reputable code, blocked the unsigned `_asyncio.pyd` and `_overlapped.pyd` of
