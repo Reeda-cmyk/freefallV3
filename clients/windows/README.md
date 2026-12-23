@@ -228,8 +228,12 @@ and `freefall-windows` both work by name in a new terminal (public #1105).
   new terminal gets, that `freefall`, `freefall-brain.cmd` and
   `freefall-windows` are found by name and the brain starts by name, that the
   Start menu entry reaches the guided start and that the microphone library
-  loads. Then it uninstalls
-  and checks that the entry, the Start menu entry and the folder are gone.
+  loads. Then it uninstalls and checks that the entry, the Start menu entry
+  and the folder are gone.
+- **Trying a build before a release.** The CI `msi` job keeps the MSI it
+  checked on the run's page for a week (`freefall-windows-test-msi`, a zip;
+  GitHub asks you to sign in). It has the version of the last release, and
+  Windows does not replace the same version: uninstall Freefall first.
 
 - **Signed Python.** Windows Smart App Control, which runs only signed or
   reputable code, blocked the unsigned `_asyncio.pyd` and `_overlapped.pyd` of
