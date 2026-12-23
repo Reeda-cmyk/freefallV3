@@ -59,13 +59,16 @@ def run(tmp_path, sums, *, code=0, drop=(), **env):
         f"if ($PassThru) {{ [pscustomobject] @{{ ExitCode = {code} }} }} }}; "
         f"Get-Content -Raw -LiteralPath '{SCRIPT}' | Invoke-Expression"
     )
+    # PowerShell 7 (the CI shell) leaves its own module folders in PSModulePath,
+    # and Windows PowerShell started through Python then loads the wrong ones.
+    base = {k: v for k, v in os.environ.items() if k.upper() != "PSMODULEPATH"}
     done = subprocess.run(
         ["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", fake],
         capture_output=True,
         text=True,
         timeout=120,
         env={
-            **os.environ,
+            **base,
             "FREEFALL_RELEASE_URL": release.as_uri(),
             "FREEFALL_NO_OPEN": "1",
             "TEMP": str(temp),
