@@ -24,12 +24,13 @@ Freefall is a voice and screen agent for Mac, Windows and Linux (Windows and Lin
 
 ## Install
 
-> **Security:** the only official downloads are the release assets at [https://github.com/walidboulanouar/freefall/releases](https://github.com/walidboulanouar/freefall/releases) and the one-line installer from [https://walidboulanouar.github.io/freefall](https://walidboulanouar.github.io/freefall/) (the `install.sh` command below) or [freefall.run](https://freefall.run). Check each download against the release's `SHA256SUMS` before you install it. Copies of this README elsewhere may point to other files: report a look-alike repo or site in [an issue](https://github.com/walidboulanouar/freefall/issues).
+> **Security:** the only official downloads are the release assets at [https://github.com/walidboulanouar/freefall/releases](https://github.com/walidboulanouar/freefall/releases) and the one-line installer from [https://walidboulanouar.github.io/freefall](https://walidboulanouar.github.io/freefall/) (the `install.sh` and `install.ps1` commands below) or [freefall.run](https://freefall.run). Check each download against the release's `SHA256SUMS` before you install it. Copies of this README elsewhere may point to other files: report a look-alike repo or site in [an issue](https://github.com/walidboulanouar/freefall/issues).
 
 Version 0.3.0 (17 Dec 2026) ships for Mac, Windows and Linux. Mac: macOS 14 or later on Apple silicon; Intel Macs are not supported ([see below](#intel-mac)). Windows and Linux are in preview: a Windows MSI (not signed yet) and a Linux AppImage are on the [releases page](https://github.com/walidboulanouar/freefall/releases/latest).
 
 <p>
   <a href="https://github.com/walidboulanouar/freefall/releases/latest/download/Freefall-macOS.dmg"><img src="https://img.shields.io/badge/Download-Freefall%20for%20macOS-black?style=for-the-badge&logo=apple" alt="Download Freefall for macOS (DMG)"></a>
+  <a href="https://github.com/walidboulanouar/freefall/releases/latest/download/Freefall-windows-x64.msi"><img src="https://img.shields.io/badge/Download-Freefall%20for%20Windows-0078D4?style=for-the-badge" alt="Download Freefall for Windows x64 (MSI, preview)"></a>
 </p>
 
 <p align="center">
@@ -44,10 +45,16 @@ Version 0.3.0 (17 Dec 2026) ships for Mac, Windows and Linux. Mac: macOS 14 or l
   <a href="https://github.com/loootai/looot">Star looot on GitHub</a>
 </p>
 
-One line in Terminal (checks the SHA-256 before it installs anything, no sudo):
+One line in Terminal on Mac and Linux (checks the SHA-256 before it installs anything, no sudo):
 
 ```bash
 curl -fsSL https://walidboulanouar.github.io/freefall/install.sh | sh
+```
+
+One line in PowerShell on Windows (checks the SHA-256, then runs the installer; see [Windows](#windows)):
+
+```powershell
+irm https://walidboulanouar.github.io/freefall/install.ps1 | iex
 ```
 
 Homebrew is not published yet. Use the one-line installer or the DMG above.
@@ -96,6 +103,22 @@ make doctor                                                  # source checkout o
 ```
 
 The app writes `readiness.json` when it opens and on every request (permissions, whether the model key is saved, the talk shortcut; never a key or your text). In `make doctor`, the section **Freefall.app's own permissions** is the one that counts; the permissions at the top belong to the terminal and matter only for `freefall run` there. If a request does nothing, the answer card names the missing permission and where to turn it on.
+
+### Windows
+
+Windows x64, in preview. Install with the one line above, or download [`Freefall-windows-x64.msi`](https://github.com/walidboulanouar/freefall/releases/latest/download/Freefall-windows-x64.msi) and run it. The installer is not signed yet: the one-line installer checks it against `SHA256SUMS` first, and Windows still says "Unknown publisher" when it asks for administrator rights. A downloaded MSI may also get a SmartScreen warning.
+
+Then open **Freefall** from the Start menu. v0.3.0's entry only shows dry runs. A build of this source runs `freefall start` instead, a guided start in a terminal window:
+
+1. **Pick a model.** OpenRouter, OpenAI, Anthropic, or Ollama on this computer. Paste the key; it stays hidden, is checked with one short message, and is saved in Windows Credential Manager only if you say yes.
+2. **Practice or act.** Practice shows the steps and clicks and types nothing. Act moves your mouse and types, after you type `live`. It still asks before sending, deleting or paying, and Esc twice stops it.
+3. **Give it a task.** The first time, it names who receives your screen and waits for your yes. Type a task, or type `/voice` and say it. While it acts, its window hides, and comes back when it has a question or is done.
+
+`/model`, `/act`, `/practice` and `/forget` (deletes the saved keys) work at any time. Password manager windows are blacked out of every frame. In a new terminal, that build also has `freefall doctor` and `freefall run --text "..."` by name, next to `freefall-windows` (Private and background modes, see [clients/windows](clients/windows/README.md)).
+
+What Windows does not have yet: a graphical app or tray icon, Live voice conversation, speech models that run on the computer itself, drawing on screen, and a signed installer.
+
+### Linux and the terminal
 
 **Linux x86_64 preview.** The one-line installer puts the AppImage in `~/.local/bin/freefall`. Running it without arguments checks the connection and exits. For a downloaded AppImage, run `chmod +x Freefall-linux-x86_64.AppImage` and replace `freefall` below with `./Freefall-linux-x86_64.AppImage`.
 
@@ -499,7 +522,7 @@ For models that use a 0–1000 grid, Guide scales each point of a pen or marker 
 
 While Freefall runs, it streams your screen to the model you pick, like other screen agents. The first time, one screen says so before any frame is sent: "Freefall sends your screen, your voice and the text of the app you are using to <provider>, while it is running." You accept it once. While it is connected, the menu bar shows what goes where: "Screen → OpenAI" while it works for you, "Shared with OpenAI when you ask" while idle, and "OpenRouter (Google model)" when a router passes your request on.
 
-The Windows and Linux previews do the same in the terminal. A run with `--text` prints the hosted services the brain reports and waits for Enter before the first frame; `--yes` accepts on the command line. The answer is kept in `~/.freefall/client-consent.json`, and a run that names a service you have not accepted asks again. A run without `--text` only checks the connection and sends no frame. `--fake` sends a test image, never your screen, and does not ask.
+The Windows and Linux previews do the same in the terminal. `freefall start` (the Windows Start menu entry) names who gets your screen, and separately who gets your voice, and needs a typed yes. A `freefall-windows` or Linux client run with `--text` prints the hosted services the brain reports and waits for Enter before the first frame; `--yes` accepts on the command line. The answer is kept in `~/.freefall/client-consent.json`, and a run that names a service you have not accepted asks again. A run without `--text` only checks the connection and sends no frame. `--fake` sends a test image, never your screen, and does not ask.
 
 | What | Whole screen (default) | Private mode (one app) |
 |---|---|---|
@@ -524,7 +547,7 @@ Freefall acts for you and stays out of your way, and you can always stop it:
 - **Asks only before what you cannot undo.** Sending a message or email, deleting, purchases and payments, and entering credentials ask first, and so do quitting an app and closing a window or tab. Settings > Safety turns these confirmations off; quitting an app and closing a window or tab still ask.
 - **Esc twice stops everything.** Press it twice within one second; held keys are released. `--live` refuses to start if it cannot listen for this.
 - **Your input wins.** In the CLI and in the app's Drive and Dry-run modes, moving the mouse or typing stops the agent. In Background mode you keep working in other apps while it acts, and Esc twice still stops it. With a gamepad, head pointer or other assistive pointer, set Settings > Safety > Pointer tolerance to Assistive: pointer drift no longer counts as taking over, while a deliberate move, a click or a key still does.
-- **Passwords stay out.** Password and secure field values are never read or sent. The Mac app and the Windows and Linux X11 clients black out the visible part of password manager desktop apps (1Password, Bitwarden, KeePassXC, Dashlane, LastPass, Proton Pass, Keychain Access and the system password windows) in the frames they send, unless you turn that off. Browser extension popups and Linux Wayland are not covered.
+- **Passwords stay out.** Password and secure field values are never read or sent. The Mac app and the Windows and Linux X11 clients black out the visible part of password manager desktop apps (1Password, Bitwarden, KeePassXC, Dashlane, LastPass, Proton Pass, Keychain Access and the system password windows) in the frames they send, unless you turn that off. On Windows `freefall start` and `freefall run` always do. Browser extension popups and Linux Wayland are not covered.
 - **Typed text is not logged.** What Freefall types (a password, a card number, a reply) stays in memory for the running task; every log and history file keeps only its length and a kind, such as `[typed 12 chars: password]`.
 - **No telemetry.** Timing logs stay on your machine under `runs/`. Frames go only to the model providers you choose; use a local model if that is not acceptable.
 - **MCP stays local.** HTTP binds to `127.0.0.1` and requires a bearer token. Anyone with the token can use the same brain and see screen images. Share it only with trusted clients.
@@ -556,7 +579,7 @@ Replace the example URL with your gateway URL; for a gateway on another host, us
 
 **The app says it cannot find its brain.** Run `make app` in the Freefall folder (it records where the brain lives), then click Retry. `make doctor` explains anything else that is missing.
 
-**Windows or Linux?** Yes, in preview. Next to the Mac app, v0.3.0 ships a Windows installer (an MSI, not signed yet) and a Linux AppImage (X11 and Wayland), on the [releases page](https://github.com/walidboulanouar/freefall/releases/latest). On both, nothing is captured or sent before you agree to the services named. Both still need more testing on real machines, so expect rough edges and please report what you find.
+**Windows or Linux?** Yes, in preview. Next to the Mac app, v0.3.0 ships a Windows installer (an MSI, not signed yet; [install steps](#windows)) and a Linux AppImage (X11 and Wayland), on the [releases page](https://github.com/walidboulanouar/freefall/releases/latest). On both, nothing is captured or sent before you agree to the services named. Both still need more testing on real machines, so expect rough edges and please report what you find.
 
 <a id="intel-mac"></a>**Intel Mac?** Not supported, and not tested; Freefall says so plainly instead of failing. `Freefall-macOS.dmg` is built for Apple silicon only. A source install (`make app`) stops at the `cryptography` package: since version 49 it ships no ready-made wheel for Intel Macs, so pip builds it, which needs a Rust toolchain and OpenSSL 3 (macOS only has LibreSSL). Freefall does not pin an older `cryptography` because those versions have known security advisories. To try anyway, at your own risk: install Rust with [rustup](https://rustup.rs) and OpenSSL 3 (for example Homebrew's `openssl@3` formula), then run `export OPENSSL_DIR="$(brew --prefix openssl@3)"` and `make app` (the [cryptography install docs](https://cryptography.io/en/latest/installation/#building-cryptography-on-macos) have the details). Other parts may still not work on an Intel Mac.
 

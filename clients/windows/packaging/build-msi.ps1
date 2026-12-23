@@ -217,6 +217,14 @@ foreach ($Item in @(Get-ChildItem -LiteralPath $Win32Dir -File | Where-Object $P
   Remove-Item -LiteralPath $Item.FullName -Force
   $Pruned += $Item.Name
 }
+# sounddevice carries PortAudio for every system; the package keeps the one
+# this Python loads (x64, without ASIO).
+$PortAudioDir = Join-Path $SitePackages "_sounddevice_data\portaudio-binaries"
+if (-not (Test-Path -LiteralPath (Join-Path $PortAudioDir "libportaudio64bit.dll"))) { throw "sounddevice's libportaudio64bit.dll is missing: its layout changed" }
+foreach ($Item in @(Get-ChildItem -LiteralPath $PortAudioDir -Force | Where-Object { @("libportaudio64bit.dll", "README.md") -notcontains $_.Name })) {
+  Remove-Item -LiteralPath $Item.FullName -Recurse -Force
+  $Pruned += $Item.Name
+}
 if (-not ($Pruned -contains "setuptools" -and $Pruned -contains "pythonwin")) {
   throw "setuptools or pywin32's pythonwin was not found to leave out: check the prune list ($($Pruned -join ', '))"
 }
@@ -233,13 +241,17 @@ if ($LASTEXITCODE -ne 0) { throw "the bundled brain does not import" }
 # What mcp needs of the pruned pywin32 (Job Objects for stdio child processes).
 & $Python -I -B -c "import pywintypes, win32api, win32con, win32job, mcp.os.win32.utilities; print('pywin32 ok')"
 if ($LASTEXITCODE -ne 0) { throw "pywin32 as pruned does not import" }
-# The launchers: freefall.cmd (the Start menu entry) starts the brain through
-# freefall-brain.cmd and asks for tasks; bin\freefall-brain.cmd runs that one
-# from PATH, which holds only bin\ (public #1105). cmd.exe runs them, so no
-# new program ships. Written with CRLF line ends: cmd can miss a `goto` label
+# The microphone (freefall start, /voice): PortAudio loads, with no device needed.
+& $Python -I -B -c "import sounddevice; print(sounddevice.get_portaudio_version()[1])"
+if ($LASTEXITCODE -ne 0) { throw "sounddevice as pruned does not load PortAudio" }
+# The launchers: freefall.cmd (the Start menu entry) runs the guided start;
+# freefall-brain.cmd starts the brain for the Windows client. bin\, the only
+# folder on PATH (public #1105), holds freefall.cmd (the freefall command) and
+# a freefall-brain.cmd that runs the one above. cmd.exe runs them, so no new
+# program ships. Written with CRLF line ends: cmd can miss a `goto` label
 # in a file with LF only, whatever the checkout's line ends are.
 function Test-Ascii([string] $Text) { -not @($Text.ToCharArray() | Where-Object { [int] $_ -gt 127 }) }
-foreach ($Launcher in @("freefall.cmd", "freefall-brain.cmd", "bin\freefall-brain.cmd")) {
+foreach ($Launcher in @("freefall.cmd", "freefall-brain.cmd", "bin\freefall.cmd", "bin\freefall-brain.cmd")) {
   $Text = [IO.File]::ReadAllText((Join-Path $Here $Launcher))
   if (-not (Test-Ascii $Text)) { throw "$Launcher must be ASCII" }
   [IO.File]::WriteAllText((Join-Path $Stage $Launcher), ($Text -replace "`r?`n", "`r`n"), [Text.Encoding]::ASCII)

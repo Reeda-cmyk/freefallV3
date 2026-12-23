@@ -846,11 +846,44 @@ def test_mac_front_pid_is_none_when_lsappinfo_fails(monkeypatch):
     assert MacFrontApp().front_pid() is None
 
 
-def test_only_macos_has_a_front_app_reader(monkeypatch):
+def test_macos_and_windows_have_a_front_app_reader(monkeypatch):
+    from freefall import winlist
+
+    monkeypatch.setattr(winlist, "Win32Desktop", object)
     monkeypatch.setattr(focus.sys, "platform", "win32")
-    assert make_front_app() is None
+    assert isinstance(make_front_app(), focus.WindowsFrontApp)
     monkeypatch.setattr(focus.sys, "platform", "darwin")
     assert isinstance(make_front_app(), MacFrontApp)
+    monkeypatch.setattr(focus.sys, "platform", "linux")
+    assert make_front_app() is None
+
+
+@pytest.mark.parametrize("answer", [True, False])
+def test_the_start_window_shows_for_the_question_and_hides_before_the_line_runs(answer):
+    """`freefall start` on Windows: the window that asks is never in front of
+    the app when an approved click or key is sent."""
+    front = FakeFront()
+    brain, sink, ks, sent_front = cli_brain(front, switch_to=None, answer=answer)
+    steps = []
+
+    class Terminal:
+        def show(self):
+            steps.append(("show", front.front))
+            front.front = TERMINAL
+
+        def hide(self):
+            steps.append(("hide", front.front))
+            front.front = TARGET
+
+    brain.terminal = Terminal()
+    dispatch(brain, 'type "hello"')
+    assert steps == [("show", TARGET), ("hide", TERMINAL)]
+    assert sent_front == ([TARGET] if answer else [])
+
+
+@pytest.mark.parametrize("bundle", ["credentialuibroker.exe", "consent.exe", "smartscreen.exe"])
+def test_windows_system_prompts_are_never_typed_into(bundle):
+    assert bundle in loop.ADOPT_NEVER
 
 
 # ------------------------------------------------ activation fallback

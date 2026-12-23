@@ -109,6 +109,13 @@ ADOPT_NEVER = frozenset(
         "com.apple.coreservices.uiagent",
         "com.apple.usernotificationcenter",
         "com.apple.localauthentication.uiagent",
+        # Windows, by executable (act/focus.WindowsFrontApp): the credential
+        # prompt, the UAC and SmartScreen dialogs, the lock and sign-in screens.
+        "credentialuibroker.exe",
+        "consent.exe",
+        "smartscreen.exe",
+        "lockapp.exe",
+        "logonui.exe",
     }
 )
 RETARGET_POLL_S = 0.05
@@ -582,6 +589,7 @@ class Brain:
         elements=None,
         app_notes=None,
         front_app: FrontApp | None = None,
+        terminal=None,
         frames_held: Callable[[], tuple[str, float] | None] | None = None,
         frame_ready: Callable[[Frame], bool] | None = None,
     ):
@@ -651,6 +659,9 @@ class Brain:
         self.cfg = config or BrainConfig()
         self.print = printer or Printer(clock)
         self.cursor = cursor
+        # The window a question is answered in (`freefall start` on Windows,
+        # act/focus.TerminalWindow): shown for the question, hidden after it.
+        self.terminal = terminal
         self.ax_chain = ax_chain
         self.user_idle = user_idle
         self.confirmed: list[str] = []
@@ -1400,6 +1411,8 @@ class Brain:
                 if front is None or front != self._answered_in:
                     self._refocus_target = front
                     self._target_pending = False
+            if self.terminal is not None:
+                await asyncio.to_thread(self.terminal.show)
             ok = await confirm(c, v)
         finally:
             self._answering = False
@@ -1409,6 +1422,10 @@ class Brain:
                 self._answered_in = None
         if self.front_app is not None:
             self._answered_in = await asyncio.to_thread(self.front_app.front_pid)
+        if self.terminal is not None:
+            # Out of the way again before the approved line runs: a click
+            # must land on the app, not on this window over it.
+            await asyncio.to_thread(self.terminal.hide)
         return ok
 
     async def _ask_to_adopt(self, cmd: Command, pid: int) -> str | None:

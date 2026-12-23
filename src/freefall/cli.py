@@ -897,7 +897,7 @@ def watch_user_input(brain, executor, loop):
 async def _run_async(args, cfg: Config) -> int:
     from .act.backend import make_input_backend
     from .act.executor import Executor
-    from .brain import Brain, BrainConfig, Printer, timing_table
+    from .brain import Brain, BrainConfig, Printer
     from .capture.backends import make_backend
     from .capture.capturer import Capturer
     from .capture.displays import cursor_position, pick_display
@@ -1003,6 +1003,7 @@ async def _run_async(args, cfg: Config) -> int:
         # Keyboard lines after a terminal confirmation go back to the target
         # app first (issue #236). Live only: dry-run never asks.
         front_app=make_front_app() if live else None,
+        terminal=getattr(args, "terminal", None) if live else None,  # `freefall start` (start.py)
         config=BrainConfig(
             max_turns=cfg.turns_for("drive" if live else "dry-run"),
             max_seconds=cfg.max_seconds,
@@ -1107,6 +1108,18 @@ async def _run_async(args, cfg: Config) -> int:
             + (f": {result.summary}" if result.summary else "")
             + (f" [{result.error}]" if result.error else "")
         )
+    if not getattr(args, "brief", False):
+        _print_timings(result, capturer)
+    print(f"log: {tele.path}")
+    tele.close()
+    tasks.close()
+    ok = {"done", "asked", "max_turns"} | ({"unverified"} if not live else set())  # dry-run cannot verify
+    return 0 if result.status in ok else 1
+
+
+def _print_timings(result, capturer) -> None:
+    from .brain import timing_table
+
     print(
         "\nPer-action clocks (ms): obs=observation net=transport inf=inference line=writing the line "
         "disp=dispatch app=app response fb=feedback"
@@ -1117,11 +1130,6 @@ async def _run_async(args, cfg: Config) -> int:
         f"\ncapture: {cs['grabs']} grabs, {cs['kept']} kept by change gate, last grab {cs['grab_ms']} ms, "
         f"encode {cs['encode_ms']} ms" + (f", errors {cs['errors']} ({capturer.last_error})" if cs["errors"] else "")
     )
-    print(f"log: {tele.path}")
-    tele.close()
-    tasks.close()
-    ok = {"done", "asked", "max_turns"} | ({"unverified"} if not live else set())  # dry-run cannot verify
-    return 0 if result.status in ok else 1
 
 
 async def _voice_start(args, cfg: Config, decider, brain, out):
@@ -1227,6 +1235,12 @@ async def _voice_start(args, cfg: Config, decider, brain, out):
         worker.cancel()
         await asyncio.gather(worker, return_exceptions=True)
         raise
+
+
+def cmd_start(args) -> int:
+    from .start import start
+
+    return start(args)
 
 
 def cmd_run(args) -> int:
@@ -1500,6 +1514,17 @@ def build_parser() -> argparse.ArgumentParser:
     )
     r.add_argument("--quiet", action="store_true", help="hide mapped OS events")
     r.set_defaults(func=cmd_run)
+
+    st = sub.add_parser(
+        "start", help="guided start: pick a model, then practice or act, task by task (the Windows Start menu entry)"
+    )
+    common(st)
+    st.add_argument("--provider", help="vendor:model, instead of the one picked in the guide")
+    st.add_argument("--decider", help="safety checker (default: the same service as the model)")
+    st.add_argument("--stt", help="speech-to-text spec for /voice")
+    st.add_argument("--max-turns", type=int, help="turn limit per task (default: 10 when acting, 6 in practice)")
+    st.add_argument("--runs-dir", help="where run logs go (default: ~/.freefall/runs)")
+    st.set_defaults(func=cmd_start)
 
     d = sub.add_parser("doctor", help="check permissions, keys and providers")
     common(d)

@@ -170,8 +170,8 @@ kept per recipient in `~/.freefall/client-consent.json`
 accepted yet asks again, as the Mac app's disclosure does. `--fake` runs send
 the fixture frame and do not ask.
 
-Owner proof: a launcher that starts the brain (AppRun, `freefall.cmd`, the
-Windows client's own start) gives it a fresh 32-byte token in
+Owner proof: a launcher that starts the brain (AppRun, the Windows
+client's own start) gives it a fresh 32-byte token in
 `FREEFALL_OWNER_TOKEN`, and the client the same token with
 `FREEFALL_OWNER_BRAIN` naming that brain's URL. The client proves the token
 with HMAC-SHA256 over a fresh nonce in `session.create` and stops with "brain
@@ -184,7 +184,7 @@ port when another program (not a Freefall brain) holds the asked one.
 environment is never offered to a brain at another address. Until the proof
 matches, the client acts on nothing the brain sends. A brain started with a
 token serves only the Freefall that started it, so a second launch while it
-runs (a second AppImage, Start menu entry or terminal run) is refused: the
+runs (a second AppImage or terminal run) is refused: the
 client says another Freefall is running and to close it first, and exits 3.
 
 Dependencies are pinned exactly in `Cargo.toml` and fixed with checksums in
