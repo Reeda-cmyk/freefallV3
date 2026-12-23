@@ -198,23 +198,3 @@ def _tests_do_not_depend_on_the_host(request: pytest.FixtureRequest, monkeypatch
     yield
     if problems:
         pytest.fail("this test depends on the OS it runs on:\n  " + "\n  ".join(sorted(set(problems))))
-
-
-# TEMPORARY (removed before merge): failed tests as job annotations, which the API can read.
-def pytest_terminal_summary(terminalreporter):
-    import os
-
-    if os.environ.get("GITHUB_ACTIONS") != "true":
-        return
-    failed = [r for kind in ("failed", "error") for r in terminalreporter.stats.get(kind, [])]
-    if not failed:
-        return
-
-    def note(title: str, text: str) -> None:
-        text = text.replace("%", "%25").replace("\r", "").replace("\n", "%0A")
-        terminalreporter.write_line(f"::error title={title}::{text}")
-
-    terminalreporter.write_line("")
-    note(f"{len(failed)} failed", "\n".join(r.nodeid for r in failed)[:12000])
-    for r in failed[:8]:
-        note(r.nodeid.split("::")[-1].split("[")[0], (r.nodeid + "\n" + str(r.longrepr))[-3500:])
